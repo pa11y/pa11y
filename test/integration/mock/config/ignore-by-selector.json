@@ -1,0 +1,5 @@
+{
+	"ignoreBySelector": {
+		"IMAGE-ALT": "#known-image"
+	}
+}
