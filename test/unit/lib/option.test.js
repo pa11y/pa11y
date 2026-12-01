@@ -251,6 +251,22 @@ describe('lib/option', function() {
 			assert.isFunction(verifyOptions);
 		});
 
+		it('accepts a null ignoreBySelector option', function() {
+			assert.doesNotThrow(() => verifyOptions({
+				standard: 'WCAG2AA',
+				ignoreBySelector: null
+			}, allowedStandards));
+		});
+
+		it('rejects malformed ignoreBySelector options', function() {
+			for (const ignoreBySelector of ['.known', ['.known'], {'image-alt': true}, {'image-alt': ' '}]) {
+				assert.throws(() => verifyOptions({
+					standard: 'WCAG2AA',
+					ignoreBySelector
+				}, allowedStandards), /ignoreBySelector option must map issue codes/);
+			}
+		});
+
 		describe('when `options.standard` is invalid', function() {
 			const options = {};
 			let rejectedError;
