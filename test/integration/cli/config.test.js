@@ -186,6 +186,22 @@ describe('CLI config', function() {
 
 	});
 
+	describe('when no configuration is specified and the default `pa11y.json` cannot be loaded', function() {
+
+		before(async function() {
+			pa11yResponse = await runPa11yCli(`${global.mockWebsiteAddress}/notices`, {
+				workingDirectory: path.join(__dirname, '..', 'mock', 'config-default-malformed')
+			});
+		});
+
+		// Only a config file passed with `--config` is reported as one that could not be loaded.
+		// The default `pa11y.json` keeps the behaviour it had before `--config` was checked
+		it('does not report it as a config file that could not be loaded', function() {
+			assert.notInclude(pa11yResponse.stderr, 'could not be loaded');
+		});
+
+	});
+
 	describe('when the configuration selects the JSON reporter', function() {
 
 		before(async function() {

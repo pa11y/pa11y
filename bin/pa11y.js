@@ -204,33 +204,42 @@ function processOptions() {
 
 /**
  * Tries to loads a JSON config file from disk from a list of potential locations.
- * Exits if a config file was passed explicitly but could not be found
+ * Exits if a config file was passed explicitly with --config but could not be found or loaded.
+ * The default ./pa11y.json is optional, and is loaded the way Pa11y always has
  * @param {String} filePath - Path for the config file passed to the CLI
  * @returns {Object} The loaded config options, and the path they were loaded from
  */
 function loadConfig(filePath) {
-	const configPath = resolveFirst([
+	const stack = [
 		filePath,
 		filePath.replace(/^\.\//, `${process.cwd()}/`),
 		`${process.cwd()}/${filePath}`
-	]);
-	if (configPath) {
-		try {
-			return {
-				options: require(configPath),
-				path: configPath
-			};
-		} catch (error) {
-			console.error(`Config file "${filePath}" could not be loaded`);
-			console.error(error.message);
-			process.exit(1);
+	];
+	if (program.getOptionValueSource('config') === 'default') {
+		const options = requireFirst([...stack], null);
+		if (!options) {
+			return {options: {}};
 		}
+		return {
+			options,
+			path: resolveFirst(stack)
+		};
 	}
-	if (program.getOptionValueSource('config') !== 'default') {
+	const configPath = resolveFirst(stack);
+	if (!configPath) {
 		console.error(`Config file "${filePath}" could not be found`);
 		process.exit(1);
 	}
-	return {options: {}};
+	try {
+		return {
+			options: require(configPath),
+			path: configPath
+		};
+	} catch (error) {
+		console.error(`Config file "${filePath}" could not be loaded`);
+		console.error(error.message);
+		process.exit(1);
+	}
 }
 
 /**
