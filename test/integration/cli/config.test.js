@@ -125,4 +125,98 @@ describe('CLI config', function() {
 
 	});
 
+	describe('when the specified configuration file does not exist', function() {
+
+		before(async function() {
+			pa11yResponse = await runPa11yCli(`${global.mockWebsiteAddress}/notices`, {
+				arguments: [
+					'--config', './mock/config/does-not-exist.json'
+				]
+			});
+		});
+
+		it('exits with a code of `1`', function() {
+			assert.strictEqual(pa11yResponse.exitCode, 1);
+		});
+
+		it('outputs an error saying the config file could not be found', function() {
+			assert.include(pa11yResponse.stderr, 'Config file "./mock/config/does-not-exist.json" could not be found');
+		});
+
+	});
+
+	describe('when the specified configuration file cannot be loaded', function() {
+
+		before(async function() {
+			pa11yResponse = await runPa11yCli(`${global.mockWebsiteAddress}/notices`, {
+				arguments: [
+					'--config', './mock/config/requires-missing-module.js'
+				]
+			});
+		});
+
+		it('exits with a code of `1`', function() {
+			assert.strictEqual(pa11yResponse.exitCode, 1);
+		});
+
+		it('outputs an error saying the config file could not be loaded', function() {
+			assert.include(pa11yResponse.stderr, 'Config file "./mock/config/requires-missing-module.js" could not be loaded');
+		});
+
+		it('outputs the reason it could not be loaded', function() {
+			assert.include(pa11yResponse.stderr, 'pa11y-config-dependency-that-is-not-installed');
+		});
+
+	});
+
+	describe('when the specified configuration file exists', function() {
+
+		before(async function() {
+			pa11yResponse = await runPa11yCli(`${global.mockWebsiteAddress}/notices`, {
+				arguments: [
+					'--config', './mock/config/pa11y.json'
+				]
+			});
+		});
+
+		it('outputs the path of the loaded config file', function() {
+			const configPath = path.join(__dirname, '..', 'mock', 'config', 'pa11y.json');
+			assert.include(pa11yResponse.stdout, `Loading config file: ${configPath}`);
+		});
+
+	});
+
+	describe('when no configuration is specified and the default `pa11y.json` cannot be loaded', function() {
+
+		before(async function() {
+			pa11yResponse = await runPa11yCli(`${global.mockWebsiteAddress}/notices`, {
+				workingDirectory: path.join(__dirname, '..', 'mock', 'config-default-malformed')
+			});
+		});
+
+		// Only a config file passed with `--config` is reported as one that could not be loaded.
+		// The default `pa11y.json` keeps the behaviour it had before `--config` was checked
+		it('does not report it as a config file that could not be loaded', function() {
+			assert.notInclude(pa11yResponse.stderr, 'could not be loaded');
+		});
+
+	});
+
+	describe('when the configuration selects the JSON reporter', function() {
+
+		before(async function() {
+			pa11yResponse = await runPa11yCli(`${global.mockWebsiteAddress}/errors`, {
+				arguments: [
+					'--config', './mock/config/reporter-json.json'
+				]
+			});
+		});
+
+		it('outputs JSON that parses cleanly', function() {
+			const json = JSON.parse(pa11yResponse.stdout);
+			assert.isArray(json);
+		});
+
+	});
+
 });
