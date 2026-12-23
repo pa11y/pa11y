@@ -59,11 +59,83 @@ describe('lib/reporters/csv', function() {
 				"type","code","message","context","selector"
 				"mock-type-1","mock-code-1","mock-message-1","mock-context-1","mock-selector-1"
 				"mock-type-2","mock-code-2","mock-message-2","mock-context-2","mock-selector-2"
-				"mock-type, \\"with bad\\" characters","mock-code, \\"with bad\\" characters","mock-message, \\"with bad\\" characters","mock-context, \\"with bad\\" characters","mock-selector, \\"with bad\\" characters"
+				"mock-type, ""with bad"" characters","mock-code, ""with bad"" characters","mock-message, ""with bad"" characters","mock-context, ""with bad"" characters","mock-selector, ""with bad"" characters"
 			`.trim().replace(/\t\t\t\t/g, ''));
 		});
 
 	});
+
+
+	describe('CSV field encoding', function() {
+		const header = '"type","code","message","context","selector"\n';
+
+		it('escapes double quotes in HTML context and quoted selectors', function() {
+			const issue = {
+				type: 'error',
+				code: 'mock-code',
+				message: 'The "name" field is required',
+				context: '<input title="Last, first">',
+				selector: 'input[title="Last, first"]'
+			};
+
+			assert.strictEqual(csvReporter.results({issues: [issue]}),
+				`${header}"error","mock-code","The ""name"" field is required","<input title=""Last, first"">","input[title=""Last, first""]"`);
+		});
+
+		const cases = [
+			{
+				name: 'literal backslashes',
+				value: '<pre>C:\\docs\\guide</pre>',
+				expected: '"<pre>C:\\docs\\guide</pre>"'
+			},
+			{
+				name: 'line feeds',
+				value: 'first\nsecond',
+				expected: '"first\nsecond"'
+			},
+			{
+				name: 'carriage returns',
+				value: 'first\rsecond',
+				expected: '"first\rsecond"'
+			},
+			{
+				name: 'CRLF line breaks',
+				value: 'first\r\nsecond',
+				expected: '"first\r\nsecond"'
+			},
+			{
+				name: 'tabs',
+				value: 'first\tsecond',
+				expected: '"first\tsecond"'
+			},
+			{
+				name: 'empty strings',
+				value: '',
+				expected: '""'
+			},
+			{
+				name: 'null context as an empty string',
+				value: null,
+				expected: '""'
+			}
+		];
+
+		cases.forEach(({name, value, expected}) => {
+			it(`preserves ${name}`, function() {
+				const issue = {
+					type: 'error',
+					code: 'mock-code',
+					message: 'mock-message',
+					context: value,
+					selector: '#example'
+				};
+
+				assert.strictEqual(csvReporter.results({issues: [issue]}),
+					`${header}"error","mock-code","mock-message",${expected},"#example"`);
+			});
+		});
+	});
+
 
 	it('has an `error` method', function() {
 		assert.isFunction(csvReporter.error);

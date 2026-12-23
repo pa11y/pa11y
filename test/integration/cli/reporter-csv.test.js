@@ -19,11 +19,13 @@ describe('CLI reporter CSV', function() {
 		});
 
 		it('outputs issues in CSV format', function() {
-			const lines = pa11yResponse.stdout.trim().split('\n');
-			assert.lengthEquals(lines, 29);
-			assert.strictEqual(lines[0], '"type","code","message","context","selector"');
-			lines.slice(1).forEach(line => {
-				assert.match(line, /^"(error|warning|notice)","[^"]+","[^"]+",(".*"),"[^"]*"$/i);
+			const output = pa11yResponse.stdout.trim();
+			const rows = output.match(/"(?:[^"]|"")*"(?:,"(?:[^"]|"")*"){4}/g) || [];
+			assert.strictEqual(rows.join('\n'), output);
+			assert.lengthEquals(rows, 29);
+			assert.strictEqual(rows[0], '"type","code","message","context","selector"');
+			rows.slice(1).forEach(row => {
+				assert.match(row, /^"(error|warning|notice)",/i);
 			});
 		});
 
@@ -42,11 +44,13 @@ describe('CLI reporter CSV', function() {
 		});
 
 		it('outputs issues in CSV format', function() {
-			const lines = pa11yResponse.stdout.trim().split('\n');
-			assert.lengthEquals(lines, 29);
-			assert.strictEqual(lines[0], '"type","code","message","context","selector"');
-			lines.slice(1).forEach(line => {
-				assert.match(line, /^"(error|warning|notice)","[^"]+","[^"]+",(".*"),"[^"]*"$/i);
+			const output = pa11yResponse.stdout.trim();
+			const rows = output.match(/"(?:[^"]|"")*"(?:,"(?:[^"]|"")*"){4}/g) || [];
+			assert.strictEqual(rows.join('\n'), output);
+			assert.lengthEquals(rows, 29);
+			assert.strictEqual(rows[0], '"type","code","message","context","selector"');
+			rows.slice(1).forEach(row => {
+				assert.match(row, /^"(error|warning|notice)",/i);
 			});
 		});
 
