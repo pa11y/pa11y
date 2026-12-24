@@ -141,12 +141,13 @@ async function runProgram() {
 	await report.begin(program.url);
 	try {
 		const results = await pa11y(program.url, options);
-		if (reportShouldFail(options.level, results.issues, options.threshold)) {
+		const shouldFail = reportShouldFail(options.level, results.issues, options.threshold);
+		await report.results(results);
+		if (shouldFail) {
 			process.once('exit', () => {
 				process.exit(2);
 			});
 		}
-		await report.results(results);
 	} catch (error) {
 		await options.log.error(error.stack);
 		process.exit(1);
