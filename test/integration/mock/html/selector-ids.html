@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Selector identity fixtures</title>
+</head>
+<body>
+	<main>
+		<h1>Selector identity fixtures</h1>
+		<img data-case="dot" id="item.dot" src="empty-image.png">
+		<img id="item" class="dot" src="empty-image.png" alt="">
+		<img data-case="colon" id="field:email" src="empty-image.png">
+		<img data-case="digit" id="123" src="empty-image.png">
+		<img data-case="bracket" id="item[1]" src="empty-image.png">
+		<img data-case="hash" id="section#part" src="empty-image.png">
+		<div id="panel.main"><img data-case="parent-dot" src="empty-image.png"></div>
+		<div id="panel" class="main"><img src="empty-image.png" alt=""></div>
+		<div id="123group"><img data-case="parent-digit" src="empty-image.png"></div>
+		<img data-case="ordinary" id="regular-id" src="empty-image.png">
+		<img data-case="unicode" id="café" src="empty-image.png">
+		<img data-case="underscore" id="_start" src="empty-image.png">
+		<div id="parent"><img data-case="parent-ordinary" src="empty-image.png"></div>
+		<section>
+			<img src="empty-image.png" alt="">
+			Text between siblings
+			<img data-case="no-id" src="empty-image.png">
+			<p>A different sibling type</p>
+		</section>
+	</main>
+</body>
+</html>

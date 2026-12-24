@@ -31,6 +31,9 @@ module.exports = {
 			'mock-sniff-2'
 		]
 	},
+	CSS: {
+		escape: sinon.stub().returnsArg(0)
+	},
 	Node: {
 		ELEMENT_NODE: 1
 	}

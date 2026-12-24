@@ -553,6 +553,39 @@ describe('lib/runner', function() {
 
 			});
 
+			describe('when an ID needs CSS serialization', function() {
+
+				it('uses the browser serializer for the element ID', function() {
+					global.window.CSS.escape = sinon.stub().returns('serialized-id');
+					const element = createMockElement({
+						id: 'field:email'
+					});
+
+					returnValue = pa11y.getElementSelector(element);
+
+					assert.calledOnceWithExactly(global.window.CSS.escape, 'field:email');
+					assert.strictEqual(returnValue, '#serialized-id');
+				});
+
+				it('uses the browser serializer for an ancestor ID', function() {
+					global.window.CSS.escape = sinon.stub().returns('serialized-parent');
+					const parent = createMockElement({
+						id: 'panel.main',
+						tagName: 'PARENT'
+					});
+					const element = createMockElement({
+						tagName: 'CHILD',
+						parentNode: parent
+					});
+
+					returnValue = pa11y.getElementSelector(element);
+
+					assert.calledOnceWithExactly(global.window.CSS.escape, 'panel.main');
+					assert.strictEqual(returnValue, '#serialized-parent > child');
+				});
+
+			});
+
 			describe('when the element does not have an ID', function() {
 
 				describe('but it\'s parent node does have an ID', function() {
