@@ -1010,6 +1010,111 @@ describe('lib/pa11y', function() {
 			});
 		});
 
+		describe('when local runners are cached across working directories', function() {
+			let workingDirectory;
+			let firstDirectory;
+			let secondDirectory;
+			let missingDirectory;
+
+			beforeEach(function() {
+				const originalDirectory = process.cwd();
+				firstDirectory = path.join(originalDirectory, 'mock-project-a');
+				secondDirectory = path.join(originalDirectory, 'mock-project-b');
+				missingDirectory = path.join(originalDirectory, 'mock-project-missing');
+				workingDirectory = sinon.stub(process, 'cwd').returns(firstDirectory);
+
+				quibble(path.join(firstDirectory, 'cwd-runner.js'), {
+					supports: 'mock-support-string',
+					scripts: ['/mock-cwd-runner-a/vendor.js'],
+					run: () => 'mock-cwd-runner-a'
+				});
+				quibble(path.join(secondDirectory, 'cwd-runner.js'), {
+					supports: 'mock-support-string',
+					scripts: ['/mock-cwd-runner-b/vendor.js'],
+					run: () => 'mock-cwd-runner-b'
+				});
+				fs.readFileSync.withArgs('/mock-cwd-runner-a/vendor.js').returns('project-a-script');
+				fs.readFileSync.withArgs('/mock-cwd-runner-b/vendor.js').returns('project-b-script');
+				fs.readFileSync.resetHistory();
+			});
+
+			afterEach(function() {
+				workingDirectory.restore();
+			});
+
+			async function runFrom(directory, runner = './cwd-runner.js') {
+				workingDirectory.returns(directory);
+				puppeteer.mockPage.evaluate.resetHistory();
+				await pa11y({
+					...options,
+					runners: [runner]
+				});
+				return puppeteer.mockPage.evaluate.secondCall.args[0];
+			}
+
+			it('loads the runner from each current directory and reuses it when returning', async function() {
+				const first = await runFrom(firstDirectory);
+				const second = await runFrom(secondDirectory);
+				const returned = await runFrom(firstDirectory);
+
+				assert.include(first, 'project-a-script');
+				assert.include(second, 'project-b-script');
+				assert.include(returned, 'project-a-script');
+				assert.calledOnce(fs.readFileSync.withArgs('/mock-cwd-runner-a/vendor.js'));
+				assert.calledOnce(fs.readFileSync.withArgs('/mock-cwd-runner-b/vendor.js'));
+			});
+
+			it('reuses built-in runner bundles when the current directory changes', async function() {
+				const axeScript = `${path.dirname(require.resolve('axe-core'))}/axe.min.js`;
+				const builtins = [
+					['htmlcs', htmlCodeSnifferPath],
+					['axe', axeScript]
+				];
+
+				for (const [runner, script] of builtins) {
+					fs.readFileSync.withArgs(script).returns(`mock-${runner}-vendor`);
+					const first = await runFrom(firstDirectory, runner);
+					const second = await runFrom(secondDirectory, runner);
+					const returned = await runFrom(firstDirectory, runner);
+
+					assert.include(first, `mock-${runner}-vendor`);
+					assert.strictEqual(second, first);
+					assert.strictEqual(returned, first);
+					assert.calledOnce(fs.readFileSync.withArgs(script));
+				}
+			});
+
+			it('reuses a runner bundle for repeated calls from the same directory', async function() {
+				const first = await runFrom(firstDirectory);
+				const repeated = await runFrom(firstDirectory);
+
+				assert.strictEqual(repeated, first);
+				assert.calledOnce(fs.readFileSync.withArgs('/mock-cwd-runner-a/vendor.js'));
+			});
+
+			it('rejects a missing local runner instead of using another directory cache', async function() {
+				await runFrom(firstDirectory);
+				let rejectedError;
+				try {
+					await runFrom(missingDirectory);
+				} catch (error) {
+					rejectedError = error;
+				}
+
+				assert.instanceOf(rejectedError, Error);
+				assert.strictEqual(rejectedError.message, 'Runner "./cwd-runner.js" could not be found');
+			});
+
+			it('preserves the registration label when the same file has different aliases', async function() {
+				const absolutePath = path.join(firstDirectory, 'cwd-runner.js');
+				const relative = await runFrom(firstDirectory);
+				const absolute = await runFrom(firstDirectory, absolutePath);
+
+				assert.include(relative, 'window.__pa11y.runners["./cwd-runner.js"]');
+				assert.include(absolute, JSON.stringify(absolutePath));
+			});
+		});
+
 		describe('when `options.runners` is set with an absolute path', function() {
 			let mockRunnerFileModule;
 			let runnerFilePath;
