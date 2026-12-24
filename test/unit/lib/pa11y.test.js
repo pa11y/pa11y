@@ -3,6 +3,7 @@
 const assert = require('proclaim');
 const quibble = require('quibble');
 const path = require('path');
+const {fileURLToPath} = require('url');
 const sinon = require('sinon');
 
 describe('lib/pa11y', function() {
@@ -212,7 +213,7 @@ describe('lib/pa11y', function() {
 				puppeteer.mockPage.goto.resetHistory();
 				resolvedValue = await pa11y(absolutePath);
 				assert.calledOnce(puppeteer.mockPage.goto);
-				assert.calledWith(puppeteer.mockPage.goto, `file://${absolutePath}`);
+				assert.strictEqual(fileURLToPath(puppeteer.mockPage.goto.firstCall.args[0]), absolutePath);
 			});
 
 		});
@@ -227,7 +228,7 @@ describe('lib/pa11y', function() {
 			it('navigates to `url` with an `file` scheme added and a resolved path', function() {
 				const resolvedPath = path.resolve(process.cwd(), './mock-path');
 				assert.calledOnce(puppeteer.mockPage.goto);
-				assert.calledWith(puppeteer.mockPage.goto, `file://${resolvedPath}`);
+				assert.strictEqual(fileURLToPath(puppeteer.mockPage.goto.firstCall.args[0]), resolvedPath);
 			});
 
 		});

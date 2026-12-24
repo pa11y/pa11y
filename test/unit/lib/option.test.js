@@ -2,6 +2,7 @@
 
 const assert = require('proclaim');
 const path = require('path');
+const {fileURLToPath} = require('url');
 const {parseArguments, verifyOptions} = require('../../../lib/option');
 
 describe('lib/option', function() {
@@ -214,7 +215,7 @@ describe('lib/option', function() {
 
 			it('navigates to `url` with a `file` scheme added', function() {
 				const resolvedPath = path.resolve(process.cwd(), './README.md');
-				assert.equal(url, `file://${resolvedPath}`);
+				assert.equal(fileURLToPath(url), resolvedPath);
 			});
 		});
 
@@ -222,7 +223,7 @@ describe('lib/option', function() {
 			it('navigates to `url` with a `file` scheme added', function() {
 				const absolutePath = path.resolve(process.cwd(), './mock-path');
 				[url] = parseArguments(absolutePath, {}, {});
-				assert.equal(url, `file://${absolutePath}`);
+				assert.equal(fileURLToPath(url), absolutePath);
 			});
 		});
 
@@ -233,9 +234,53 @@ describe('lib/option', function() {
 
 			it('navigates to `url` with a `file` scheme added and a resolved path', function() {
 				const resolvedPath = path.resolve(process.cwd(), './mock-path');
-				assert.equal(url, `file://${resolvedPath}`);
+				assert.equal(fileURLToPath(url), resolvedPath);
 			});
 
+		});
+
+
+		describe('when a local path contains URL-sensitive characters', function() {
+			const filenames = [
+				'report#one.html',
+				'report%23one.html',
+				'report 100%.html',
+				'report%20one.html',
+				'rapor-\u00e7ocuk.html'
+			];
+
+			for (const filename of filenames) {
+				it(`preserves the relative filename ${filename}`, function() {
+					const relativePath = `./${filename}`;
+					const [resultUrl] = parseArguments(relativePath, {}, {});
+					assert.strictEqual(fileURLToPath(resultUrl), path.resolve(relativePath));
+					assert.strictEqual(new URL(resultUrl).hash, '');
+					assert.strictEqual(new URL(resultUrl).search, '');
+				});
+
+				it(`preserves the absolute filename ${filename}`, function() {
+					const absolutePath = path.resolve(filename);
+					const [resultUrl] = parseArguments(absolutePath, {}, {});
+					assert.strictEqual(fileURLToPath(resultUrl), absolutePath);
+					assert.strictEqual(new URL(resultUrl).hash, '');
+					assert.strictEqual(new URL(resultUrl).search, '');
+				});
+			}
+		});
+
+		describe('when the input is already a URL', function() {
+			const urls = [
+				'file:///tmp/report%23one%2520.html',
+				'https://example.com/report%23one?q=%25#result',
+				'http://example.com/#fragment'
+			];
+
+			for (const inputUrl of urls) {
+				it(`preserves ${inputUrl}`, function() {
+					const [resultUrl] = parseArguments(inputUrl, {}, {});
+					assert.strictEqual(resultUrl, inputUrl);
+				});
+			}
 		});
 
 	});
