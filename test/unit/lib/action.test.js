@@ -1717,4 +1717,179 @@ describe('lib/action', function() {
 
 	});
 
+
+	describe('case-insensitive action keywords', function() {
+		let options;
+		let originalDocument;
+		let originalWindow;
+
+		beforeEach(function() {
+			options = {log: {debug: sinon.stub()}};
+			originalDocument = global.document;
+			originalWindow = global.window;
+			global.document = {querySelector: sinon.stub()};
+			global.window = {
+				location: {
+					hash: '#MixedCase',
+					host: 'example.test:1234',
+					pathname: '/MixedCase',
+					href: 'https://example.test:1234/MixedCase#MixedCase'
+				}
+			};
+			puppeteer.mockPage.evaluate.callsFake((callback, ...parameters) => {
+				return callback(...parameters);
+			});
+		});
+
+		afterEach(function() {
+			global.document = originalDocument;
+			global.window = originalWindow;
+		});
+
+		[
+			['check', true],
+			['CHECK', true],
+			['ChEcK', true],
+			['uncheck', false],
+			['UNCHECK', false],
+			['UnChEcK', false]
+		].forEach(([keyword, checked]) => {
+			it(`runs ${keyword} without changing selector case`, async function() {
+				const element = createMockElement({checked: !checked});
+				global.document.querySelector.withArgs('#CaseSensitive').returns(element);
+				const actionString = `${keyword} FIELD #CaseSensitive`;
+
+				assert.isTrue(runAction.isValidAction(actionString));
+				await runAction(puppeteer.mockBrowser, puppeteer.mockPage, options, actionString);
+
+				assert.strictEqual(element.checked, checked);
+				assert.calledWithExactly(global.document.querySelector, '#CaseSensitive');
+				assert.calledWithExactly(Event, 'change', {bubbles: true});
+				assert.calledWithExactly(element.dispatchEvent, mockEvent);
+			});
+		});
+
+		[
+			{keywords: ['fragment', 'FRAGMENT', 'FrAgMeNt'],
+				property: 'hash',
+				value: '#MixedCase'},
+			{keywords: ['hash', 'HASH', 'HaSh'],
+				property: 'hash',
+				value: '#MixedCase'},
+			{keywords: ['host', 'HOST', 'HoSt'],
+				property: 'host',
+				value: 'example.test:1234'},
+			{keywords: ['path', 'PATH', 'PaTh'],
+				property: 'pathname',
+				value: '/MixedCase'},
+			{
+				keywords: ['url', 'URL', 'UrL'],
+				property: 'href',
+				value: 'https://example.test:1234/MixedCase#MixedCase'
+			}
+		].forEach(({keywords, property, value}) => {
+			keywords.forEach(keyword => {
+				it(`waits for ${keyword} while preserving the URL value`, async function() {
+					const actionString = `WAIT FOR ${keyword} TO BE ${value}`;
+					assert.isTrue(runAction.isValidAction(actionString));
+					await runAction(puppeteer.mockBrowser, puppeteer.mockPage, options, actionString);
+					const call = puppeteer.mockPage.waitForFunction.firstCall;
+					const parameters = call.args.slice(2);
+
+					assert.isTrue(call.args[0](...parameters));
+					assert.strictEqual(parameters[0], property);
+					assert.strictEqual(parameters[1], value);
+					global.window.location[property] = 'different-value';
+					assert.isFalse(call.args[0](...parameters));
+
+					await runAction(puppeteer.mockBrowser, puppeteer.mockPage, options,
+						`WAIT FOR ${keyword} TO NOT BE ${value}`);
+					const negatedCall = puppeteer.mockPage.waitForFunction.secondCall;
+					const negatedParameters = negatedCall.args.slice(2);
+					assert.isTrue(negatedCall.args[0](...negatedParameters));
+					global.window.location[property] = value;
+					assert.isFalse(negatedCall.args[0](...negatedParameters));
+				});
+			});
+		});
+
+		[
+			{keywords: ['added', 'ADDED', 'AdDeD'],
+				present: true,
+				visible: false},
+			{keywords: ['removed', 'REMOVED', 'ReMoVeD'],
+				present: false,
+				visible: false},
+			{keywords: ['visible', 'VISIBLE', 'ViSiBlE'],
+				present: true,
+				visible: true},
+			{keywords: ['hidden', 'HIDDEN', 'HiDdEn'],
+				present: true,
+				visible: false}
+		].forEach(({keywords, present, visible}) => {
+			keywords.forEach(keyword => {
+				it(`waits for ${keyword} without changing selector case`, async function() {
+					const element = createMockElement({offsetWidth: visible ? 100 : 0});
+					global.document.querySelector.withArgs('#CaseSensitive')
+						.returns(present ? element : null);
+					const actionString = `WAIT FOR ELEMENT #CaseSensitive TO BE ${keyword}`;
+					assert.isTrue(runAction.isValidAction(actionString));
+					await runAction(puppeteer.mockBrowser, puppeteer.mockPage, options, actionString);
+					const call = puppeteer.mockPage.waitForFunction.firstCall;
+					const parameters = call.args.slice(2);
+
+					assert.isTrue(call.args[0](...parameters));
+					if (['added', 'removed'].includes(keywords[0])) {
+						global.document.querySelector.withArgs('#CaseSensitive')
+							.returns(present ? null : element);
+					} else {
+						element.offsetWidth = visible ? 0 : 100;
+					}
+					assert.isFalse(call.args[0](...parameters));
+					assert.alwaysCalledWithExactly(global.document.querySelector, '#CaseSensitive');
+				});
+			});
+		});
+
+		it('preserves input value case', async function() {
+			const element = createMockElement();
+			global.document.querySelector.withArgs('#CaseSensitive').returns(element);
+
+			await runAction(puppeteer.mockBrowser, puppeteer.mockPage, options,
+				'SET FIELD #CaseSensitive TO MiXeD Value');
+
+			assert.strictEqual(element.value, 'MiXeD Value');
+			assert.calledWithExactly(global.document.querySelector, '#CaseSensitive');
+		});
+
+		it('preserves custom event name case', async function() {
+			const element = createMockElement();
+			global.document.querySelector.withArgs('#CaseSensitive').returns(element);
+
+			await runAction(puppeteer.mockBrowser, puppeteer.mockPage, options,
+				'WAIT FOR ELEMENT #CaseSensitive TO EMIT CustomReady');
+
+			assert.calledWithExactly(element.addEventListener, 'CustomReady', sinon.match.func,
+				{once: true});
+			assert.calledWithExactly(global.document.querySelector, '#CaseSensitive');
+		});
+
+		it('preserves navigation URL case', async function() {
+			await runAction(puppeteer.mockBrowser, puppeteer.mockPage, options,
+				'NAVIGATE TO https://example.test/MiXeD?Query=Case#Part');
+
+			assert.calledWithExactly(puppeteer.mockPage.goto,
+				'https://example.test/MiXeD?Query=Case#Part');
+		});
+
+		it('preserves screenshot filename case', async function() {
+			await runAction(puppeteer.mockBrowser, puppeteer.mockPage, options,
+				'SCREEN CAPTURE MiXeD Screen.png');
+
+			assert.calledWithExactly(puppeteer.mockPage.screenshot,
+				{path: 'MiXeD Screen.png',
+					fullPage: true});
+		});
+	});
+
 });
