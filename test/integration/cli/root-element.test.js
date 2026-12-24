@@ -52,4 +52,58 @@ describe('CLI root-element', function() {
 
 	});
 
+	describe('with the axe runner', function() {
+		const runAxe = rootElement => {
+			const args = [
+				'--runner', 'axe',
+				'--reporter', 'json',
+				'--include-notices',
+				'--include-warnings'
+			];
+			if (rootElement !== undefined) {
+				args.push('--root-element', rootElement);
+			}
+			return runPa11yCli(`${global.mockWebsiteAddress}/root-element-axe`, {
+				arguments: args
+			});
+		};
+
+		const imageSelectors = response => response.json
+			.filter(issue => issue.code === 'image-alt')
+			.map(issue => issue.selector)
+			.sort();
+
+		it('tests the full document when no root is specified', async function() {
+			const response = await runAxe();
+
+			assert.strictEqual(response.exitCode, 2);
+			assert.isArray(response.json);
+			assert.deepEqual(imageSelectors(response), ['#inside-image', '#outside-image']);
+		});
+
+		it('tests the full document when the root selector does not match', async function() {
+			const response = await runAxe('#absent');
+
+			assert.strictEqual(response.exitCode, 2);
+			assert.isArray(response.json);
+			assert.deepEqual(imageSelectors(response), ['#inside-image', '#outside-image']);
+		});
+
+		it('limits issues to an existing root', async function() {
+			const response = await runAxe('#inside');
+
+			assert.strictEqual(response.exitCode, 2);
+			assert.isArray(response.json);
+			assert.deepEqual(imageSelectors(response), ['#inside-image']);
+		});
+
+		it('returns a technical error for an invalid root selector', async function() {
+			const response = await runAxe('[');
+
+			assert.strictEqual(response.exitCode, 1);
+			assert.isNull(response.json);
+			assert.match(response.stderr, /not a valid selector/);
+		});
+	});
+
 });

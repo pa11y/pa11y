@@ -290,18 +290,85 @@ describe('lib/runners/axe', function() {
 
 		describe('when passing the Pa11y option', function() {
 			describe('rootElement', function() {
-				const cssSelector = '#main';
-
-				beforeEach(async function() {
-					options.rootElement = cssSelector;
-					await runner.run(options, pa11y);
+				beforeEach(function() {
+					global.window.axe.run.resetHistory();
 				});
 
-				it('sets the axe context', function() {
+				it('keeps the selector as the axe context when it matches an element', async function() {
+					options.rootElement = '#main';
+					global.window.document.querySelector.withArgs('#main').returns({nodeType: 1});
+
+					await runner.run(options, pa11y);
+
+					assert.calledOnce(global.window.axe.run);
+					assert.calledWithExactly(global.window.axe.run, '#main', sinon.match.any);
+				});
+
+				it('uses the document when the selector does not match an element', async function() {
+					options.rootElement = '#absent';
+					global.window.document.querySelector.withArgs('#absent').returns(null);
+
+					await runner.run(options, pa11y);
+
+					assert.calledOnce(global.window.axe.run);
 					assert.calledWithExactly(
 						global.window.axe.run,
-						cssSelector,
+						global.window.document,
 						sinon.match.any
+					);
+				});
+
+				it('preserves a selector which can match multiple elements', async function() {
+					options.rootElement = '#first, #second';
+					global.window.document.querySelector
+						.withArgs(options.rootElement).returns({nodeType: 1});
+
+					await runner.run(options, pa11y);
+
+					assert.calledOnce(global.window.axe.run);
+					assert.calledWithExactly(
+						global.window.axe.run,
+						options.rootElement,
+						sinon.match.any
+					);
+				});
+
+				it('uses the document for an empty root selector', async function() {
+					options.rootElement = '';
+
+					await runner.run(options, pa11y);
+
+					assert.calledOnce(global.window.axe.run);
+					assert.calledWithExactly(
+						global.window.axe.run,
+						global.window.document,
+						sinon.match.any
+					);
+					assert.neverCalledWith(global.window.document.querySelector, '');
+				});
+
+				it('preserves a node passed directly to the runner', async function() {
+					options.rootElement = {nodeType: 1};
+
+					await runner.run(options, pa11y);
+
+					assert.calledOnce(global.window.axe.run);
+					assert.calledWithExactly(
+						global.window.axe.run,
+						options.rootElement,
+						sinon.match.any
+					);
+				});
+
+				it('rejects an invalid selector', async function() {
+					const error = new SyntaxError('Invalid selector');
+					options.rootElement = '[';
+					global.window.document.querySelector.withArgs('[').throws(error);
+					global.window.axe.run.rejects(error);
+
+					await runner.run(options, pa11y).then(
+						() => assert.fail('Expected an invalid selector to be rejected'),
+						actualError => assert.strictEqual(actualError, error)
 					);
 				});
 			});
