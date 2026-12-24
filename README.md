@@ -975,7 +975,7 @@ Pa11y is licensed under the [Lesser General Public License (LGPL-3.0-only)][info
 Copyright &copy; 2013-2026, Team Pa11y and contributors
 
 [axe]: https://www.deque.com/axe/
-[brew]: https://mxcl.github.com/homebrew/
+[brew]: https://brew.sh/
 [fork-pa11y]: https://github.com/pa11y/pa11y/fork
 [htmlcs-wcag2aaa-ruleset]: https://squizlabs.github.io/HTML_CodeSniffer/Standards/WCAG2/
 [htmlcs]: https://squizlabs.github.io/HTML_CodeSniffer/
