@@ -443,7 +443,8 @@ describe('lib/pa11y', function() {
 
 				beforeEach(function() {
 					mockInterceptedRequest = {
-						continue: sinon.stub()
+						continue: sinon.stub(),
+						isInterceptResolutionHandled: sinon.stub().returns(false)
 					};
 					puppeteer.mockPage.on.withArgs('request').firstCall.args[1](mockInterceptedRequest);
 				});
@@ -452,8 +453,7 @@ describe('lib/pa11y', function() {
 					assert.calledOnce(mockInterceptedRequest.continue);
 					assert.calledWith(mockInterceptedRequest.continue, {
 						method: options.method,
-						postData: options.postData,
-						headers: {}
+						postData: options.postData
 					});
 				});
 
@@ -466,8 +466,7 @@ describe('lib/pa11y', function() {
 						assert.calledTwice(mockInterceptedRequest.continue);
 						assert.calledWith(mockInterceptedRequest.continue, {
 							method: options.method,
-							postData: options.postData,
-							headers: {}
+							postData: options.postData
 						});
 						assert.calledWith(mockInterceptedRequest.continue, {});
 					});
@@ -516,6 +515,8 @@ describe('lib/pa11y', function() {
 
 			beforeEach(async function() {
 				puppeteer.mockPage.on.resetHistory();
+				puppeteer.mockPage.setExtraHTTPHeaders.resetHistory();
+				puppeteer.mockPage.setRequestInterception.resetHistory();
 				options.headers = {
 					foo: 'bar',
 					bar: 'baz',
@@ -524,28 +525,132 @@ describe('lib/pa11y', function() {
 				await pa11y(options);
 			});
 
-			describe('request handler', function() {
-				let mockInterceptedRequest;
+			it('sets the headers on the page all lower-cased', function() {
+				assert.calledOnce(puppeteer.mockPage.setExtraHTTPHeaders);
+				assert.calledWithExactly(puppeteer.mockPage.setExtraHTTPHeaders, {
+					foo: 'bar',
+					bar: 'baz',
+					'foo-bar-baz': 'qux'
+				});
+			});
 
-				beforeEach(function() {
-					mockInterceptedRequest = {
-						continue: sinon.stub()
-					};
+			it('does not enable request interception', function() {
+				assert.notCalled(puppeteer.mockPage.setRequestInterception);
+			});
+
+			it('does not add a request handler to the page', function() {
+				assert.notCalled(puppeteer.mockPage.on.withArgs('request'));
+			});
+
+		});
+
+		describe('when `options.headers` and `options.postData` are set', function() {
+
+			let mockInterceptedRequest;
+
+			beforeEach(async function() {
+				puppeteer.mockPage.on.resetHistory();
+				puppeteer.mockPage.setExtraHTTPHeaders.resetHistory();
+				puppeteer.mockPage.setRequestInterception.resetHistory();
+				options.method = 'POST';
+				options.postData = 'mock-post-data';
+				options.headers = {
+					foo: 'bar'
+				};
+				await pa11y(options);
+				mockInterceptedRequest = {
+					continue: sinon.stub(),
+					isInterceptResolutionHandled: sinon.stub().returns(false)
+				};
+				puppeteer.mockPage.on.withArgs('request').firstCall.args[1](mockInterceptedRequest);
+			});
+
+			it('sets the headers on the page', function() {
+				assert.calledOnce(puppeteer.mockPage.setExtraHTTPHeaders);
+				assert.calledWithExactly(puppeteer.mockPage.setExtraHTTPHeaders, {
+					foo: 'bar'
+				});
+			});
+
+			it('still enables request interception', function() {
+				assert.calledOnce(puppeteer.mockPage.setRequestInterception);
+				assert.calledWithExactly(puppeteer.mockPage.setRequestInterception, true);
+			});
+
+			it('continues the request with the method and post data', function() {
+				assert.calledOnce(mockInterceptedRequest.continue);
+				assert.calledWithExactly(mockInterceptedRequest.continue, {
+					method: 'POST',
+					postData: 'mock-post-data'
+				});
+			});
+
+		});
+
+		describe('when the page already has custom request interception', function() {
+
+			beforeEach(async function() {
+				puppeteer.mockPage.on.resetHistory();
+				puppeteer.mockPage.setExtraHTTPHeaders.resetHistory();
+				puppeteer.mockPage.setRequestInterception.resetHistory();
+				options.browser = puppeteer.mockBrowser;
+				options.page = puppeteer.mockPage;
+				options.headers = {
+					cookie: 'mock-cookie'
+				};
+				await pa11y(options);
+			});
+
+			it('does not enable request interception again for headers alone', function() {
+				assert.notCalled(puppeteer.mockPage.setRequestInterception);
+			});
+
+			it('sets the headers on the page instead of continuing the request', function() {
+				assert.calledOnce(puppeteer.mockPage.setExtraHTTPHeaders);
+				assert.calledWithExactly(puppeteer.mockPage.setExtraHTTPHeaders, {
+					cookie: 'mock-cookie'
+				});
+			});
+
+			it('does not add a request handler to the page', function() {
+				assert.notCalled(puppeteer.mockPage.on.withArgs('request'));
+			});
+
+		});
+
+		describe('when a request has already been handled by another listener', function() {
+
+			let mockInterceptedRequest;
+
+			beforeEach(async function() {
+				puppeteer.mockPage.on.resetHistory();
+				options.method = 'POST';
+				options.postData = 'mock-post-data';
+				await pa11y(options);
+
+				// Simulate a request which a listener set up by the user (before
+				// calling pa11y) has already handled. Continuing it again is what
+				// raises "Request is already handled!" in Puppeteer.
+				mockInterceptedRequest = {
+					handled: false,
+					continue: sinon.stub().callsFake(function() {
+						if (mockInterceptedRequest.handled) {
+							throw new Error('Request is already handled!');
+						}
+						mockInterceptedRequest.handled = true;
+					}),
+					isInterceptResolutionHandled() {
+						return mockInterceptedRequest.handled;
+					}
+				};
+				mockInterceptedRequest.continue();
+			});
+
+			it('does not continue the request a second time', function() {
+				assert.doesNotThrow(function() {
 					puppeteer.mockPage.on.withArgs('request').firstCall.args[1](mockInterceptedRequest);
 				});
-
-				it('calls `interceptedRequest.continue` with the headers option all lower-cased', function() {
-					assert.calledOnce(mockInterceptedRequest.continue);
-					assert.calledWith(mockInterceptedRequest.continue, {
-						method: pa11y.defaults.method,
-						headers: {
-							foo: 'bar',
-							bar: 'baz',
-							'foo-bar-baz': 'qux'
-						}
-					});
-				});
-
+				assert.calledOnce(mockInterceptedRequest.continue);
 			});
 
 		});
