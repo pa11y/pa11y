@@ -1151,6 +1151,85 @@ describe('lib/pa11y', function() {
 
 	});
 
+	describe('browser cleanup failures', function() {
+		const navigationError = new Error('Page crashed during navigation');
+		const cleanupError = new Error('Target closed during cleanup');
+
+		['browser', 'page'].forEach(resource => {
+			describe(`when closing the ${resource} fails`, function() {
+				let options;
+				let close;
+
+				beforeEach(function() {
+					options = resource === 'page' ? {browser: puppeteer.mockBrowser} : {};
+					close = resource === 'page' ? puppeteer.mockPage.close : puppeteer.mockBrowser.close;
+					close.rejects(cleanupError);
+				});
+
+				it('preserves the original failure in a rejected promise', async function() {
+					puppeteer.mockPage.goto.rejects(navigationError);
+					let rejectedError;
+					try {
+						await pa11y('https://mock-url/', options);
+					} catch (error) {
+						rejectedError = error;
+					}
+					assert.strictEqual(rejectedError, navigationError);
+					assert.calledOnce(close);
+				});
+
+				it('does not let a throwing logger mask the scan failure', async function() {
+					puppeteer.mockPage.goto.rejects(navigationError);
+					options.log = {
+						info: sinon.stub(),
+						error: sinon.stub(),
+						debug: sinon.stub().callsFake(message => {
+							if (message.startsWith('Cleanup after failed scan')) {
+								throw new Error('logger failure');
+							}
+						})
+					};
+					let rejectedError;
+					try {
+						await pa11y('https://mock-url/', options);
+					} catch (error) {
+						rejectedError = error;
+					}
+					assert.strictEqual(rejectedError, navigationError);
+					assert.calledWith(options.log.debug, sinon.match('Cleanup after failed scan'));
+				});
+
+				it('delivers the original failure to a callback once', async function() {
+					puppeteer.mockPage.goto.rejects(navigationError);
+					const callback = sinon.stub();
+					await pa11y('https://mock-url/', options, callback);
+					assert.calledOnce(callback);
+					assert.calledWithExactly(callback, navigationError, undefined);
+					assert.calledOnce(close);
+				});
+
+				it('rejects with the cleanup failure when the scan succeeded', async function() {
+					let rejectedError;
+					try {
+						await pa11y('https://mock-url/', options);
+					} catch (error) {
+						rejectedError = error;
+					}
+					assert.strictEqual(rejectedError, cleanupError);
+					assert.calledOnce(close);
+				});
+
+				it('delivers the cleanup failure to a callback without results', async function() {
+					const callback = sinon.stub();
+					await pa11y('https://mock-url/', options, callback);
+					assert.calledOnce(callback);
+					assert.calledWithExactly(callback, cleanupError, undefined);
+					assert.calledOnce(close);
+				});
+			});
+		});
+	});
+
 	it('has an `isValidAction` method which aliases `action.isValidAction`', function() {
 		assert.isFunction(pa11y.isValidAction);
 		assert.strictEqual(pa11y.isValidAction, runAction.isValidAction);
