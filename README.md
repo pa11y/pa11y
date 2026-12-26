@@ -51,6 +51,14 @@ Install Pa11y globally with [npm][npm]:
 npm install -g pa11y
 ```
 
+With npm 12 or later, install scripts are blocked by default. Pa11y depends on Puppeteer's install script to download its compatible browser, so allow that dependency when installing globally:
+
+```sh
+npm install -g pa11y --allow-scripts=puppeteer
+```
+
+If your npm policy does not allow install scripts, install a supported Chrome or Chromium binary separately and configure Puppeteer to use it before running Pa11y.
+
 ```console
 $ pa11y --help
 
