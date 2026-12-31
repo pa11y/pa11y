@@ -269,6 +269,27 @@ describe('lib/runner', function() {
 
 			});
 
+			it('keeps an issue without an element when its code has a scoped exception', async function() {
+				const [issue] = mockIssues;
+				const element = createMockElement({matches: sinon.stub().withArgs('.known').returns(true)});
+				pa11y.runners['mock-runner'].returns([
+					{
+						...issue,
+						element
+					},
+					{
+						...issue,
+						element: null
+					}
+				]);
+				options.ignoreBySelector = {'mock-code': '.known'};
+
+				resolvedValue = await pa11y.run(options);
+
+				assert.lengthEquals(resolvedValue.issues, 1);
+				assert.strictEqual(resolvedValue.issues[0].selector, '');
+			});
+
 			describe('when `options.rootElement` is set', function() {
 				let insideElement;
 				let outsideElement;

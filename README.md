@@ -407,6 +407,22 @@ pa11y(url, {
 
 Defaults to an empty array.
 
+### `ignoreBySelector` (object)
+
+An object mapping issue codes to CSS selectors. Pa11y omits a result when its code and element both match. The code is case-insensitive and the selector can be a comma-separated list. Other results on the same elements and results with the same code elsewhere are still reported.
+
+```js
+pa11y('https://example.com/', {
+    runners: ['axe'],
+    ignoreBySelector: {
+        'color-contrast': '.brand-button, #legacy-banner'
+    }
+});
+```
+
+This option is also available in the CLI configuration file.
+
+
 ### `ignoreUrl` (boolean)
 
 Whether to use the provided [Puppeteer Page instance][puppeteer-page] as is or use the provided url. Both the [Puppeteer Page instance][puppeteer-page] and the [Puppeteer Browser instance][puppeteer-browser] are required alongside `ignoreUrl`.

@@ -146,6 +146,7 @@ describe('lib/pa11y', function() {
 					'notice',
 					'warning'
 				],
+				ignoreBySelector: {},
 				levelCapWhenNeedsReview: 'error',
 				pa11yVersion: pkg.version,
 				rootElement: pa11y.defaults.rootElement,
